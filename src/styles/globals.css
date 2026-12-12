@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 42 45% 97%;
+    --foreground: 150 20% 14%;
+    --card: 40 50% 99%;
+    --card-foreground: 150 20% 14%;
+    --popover: 40 50% 99%;
+    --popover-foreground: 150 20% 14%;
+    --primary: 152 33% 27%;
+    --primary-foreground: 42 50% 97%;
+    --secondary: 40 33% 92%;
+    --secondary-foreground: 150 20% 18%;
+    --muted: 40 25% 93%;
+    --muted-foreground: 150 8% 42%;
+    --accent: 140 20% 91%;
+    --accent-foreground: 152 33% 22%;
+    --destructive: 4 60% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 38 22% 86%;
+    --input: 38 22% 84%;
+    --ring: 152 33% 35%;
+    --radius: 0.75rem;
+    --gold: 39 46% 57%;
+    --gold-soft: 40 60% 92%;
+    --sage: 140 14% 60%;
+    --sage-soft: 140 22% 93%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3 {
+    @apply tracking-tight;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply font-serif text-2xl font-semibold text-foreground md:text-3xl;
+  }
+  .lotus-bg {
+    background-image:
+      radial-gradient(circle at 15% 0%, hsl(var(--gold-soft)) 0, transparent 40%),
+      radial-gradient(circle at 100% 30%, hsl(var(--sage-soft)) 0, transparent 45%);
+  }
+}
+
+/* FullCalendar theme overrides */
+.fc {
+  --fc-border-color: hsl(var(--border));
+  --fc-today-bg-color: hsl(var(--gold-soft));
+  --fc-button-bg-color: hsl(var(--card));
+  --fc-button-border-color: hsl(var(--border));
+  --fc-button-text-color: hsl(var(--foreground));
+  --fc-button-hover-bg-color: hsl(var(--secondary));
+  --fc-button-hover-border-color: hsl(var(--border));
+  --fc-button-active-bg-color: hsl(var(--primary));
+  --fc-button-active-border-color: hsl(var(--primary));
+  --fc-event-bg-color: hsl(var(--primary));
+  --fc-event-border-color: hsl(var(--primary));
+  font-size: 0.85rem;
+}
+.fc .fc-button { border-radius: 0.5rem; text-transform: capitalize; box-shadow: none !important; }
+.fc .fc-button-primary:not(:disabled).fc-button-active { color: hsl(var(--primary-foreground)); }
+.fc .fc-toolbar-title { font-family: var(--font-serif); font-size: 1.25rem; }
+.fc-event { cursor: pointer; border-radius: 6px; padding: 1px 4px; }

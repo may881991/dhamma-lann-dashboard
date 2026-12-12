@@ -1,0 +1,14 @@
+import type { Announcement } from "@/types";
+
+export const announcements: Announcement[] = [
+  { id: "an-01", title: "Sayar Gyi Annual Dhamma Ceremony — registration open", body: "Registration for the annual ceremony on 20 December is now open. Members joining online will receive meeting details in the member portal.", scope: "Organization", targetId: null, publishedAt: "2026-12-08", status: "Published", author: "Central Administration" },
+  { id: "an-02", title: "New member portal for all branches", body: "Dhamma Lann Connect is now available to every branch. Please update your profile and confirm your branch.", scope: "Organization", targetId: null, publishedAt: "2026-12-05", status: "Published", author: "Central Administration" },
+  { id: "an-03", title: "Morning talk time change during winter", body: "From 15 December the daily morning talk will begin at 5:30 AM Myanmar time.", scope: "Organization", targetId: null, publishedAt: "2026-12-02", status: "Published", author: "Central Administration" },
+  { id: "an-04", title: "Myanmar branches: Kathina thank-you", body: "Thank you to every volunteer who supported this year's Kathina offering.", scope: "Country", targetId: "mm", publishedAt: "2026-11-18", status: "Published", author: "U Thein Htike" },
+  { id: "an-05", title: "Thailand: Sayar Gyi visit in January", body: "Sayar Gyi will visit Bangkok on 10 January. Chiang Mai members are welcome to join.", scope: "Country", targetId: "th", publishedAt: "2026-12-06", status: "Published", author: "Ko Ye Yint Aung" },
+  { id: "an-06", title: "Yangon: Abhidhamma course intake", body: "The next Abhidhamma intake session is on 14 December at the Yangon Dhamma Hall.", scope: "Branch", targetId: "br-ygn", publishedAt: "2026-12-07", status: "Published", author: "Daw Khin Myat Noe" },
+  { id: "an-07", title: "Mandalay: hall renovation update", body: "The youth quiz is postponed while our hall is renovated. New dates will follow.", scope: "Branch", targetId: "br-mdy", publishedAt: "2026-12-04", status: "Published", author: "U Aung Ko Ko" },
+  { id: "an-08", title: "Singapore: volunteers wanted", body: "We need volunteers to help welcome guests at the December sangha gathering.", scope: "Branch", targetId: "br-sgp", publishedAt: "2026-12-03", status: "Published", author: "Daw May Kha" },
+  { id: "an-09", title: "Japan Community: forming committee", body: "We are inviting members to join the first Japan Community committee.", scope: "Branch", targetId: "br-jpn", publishedAt: "2026-11-28", status: "Published", author: "Ko Hlaing Bwar" },
+  { id: "an-10", title: "New Year Metta Chanting plan (draft)", body: "Draft schedule for the cross-branch New Year chanting session.", scope: "Organization", targetId: null, publishedAt: "2026-12-09", status: "Draft", author: "Central Administration" },
+];
