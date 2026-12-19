@@ -1,23 +1,18 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createClient } from "@/lib/supabase/client";
 import type { Role } from "@/types";
-import { DEMO_BRANCH_ID, DEMO_MEMBER_ID } from "@/data/members";
-
-/**
- * FRONTEND-ONLY demo permissions. These checks only shape navigation and UI;
- * they are NOT security. Real enforcement must live in the backend.
- */
 
 export const ROLES: Role[] = ["Super Admin", "Organization Admin", "Branch Admin", "Event Coordinator", "Member", "Public Visitor"];
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   "Super Admin": "Full access to every branch, member, event, report and setting.",
   "Organization Admin": "Manages organization info, branches, org-wide events and announcements.",
-  "Branch Admin": "Manages the Yangon Branch: members, events, announcements, reports.",
+  "Branch Admin": "Manages their assigned branch: members, events, announcements, reports.",
   "Event Coordinator": "Manages assigned events, registrations and attendance.",
   Member: "Views own profile, events, enrolled classes and announcements.",
-  "Public Visitor": "Browses the public website only.",
+  "Public Visitor": "Unauthenticated visitor.",
 };
 
 export type Section = "dashboard" | "organization" | "branches" | "members" | "events" | "classes" | "announcements" | "reports" | "settings" | "me";
@@ -46,41 +41,75 @@ const CAPS: Record<Role, Capability[]> = {
 
 interface RoleValue {
   role: Role;
+  roleReady: boolean;
   setRole: (r: Role) => void;
   can: (c: Capability) => boolean;
   canAccess: (s: Section) => boolean;
-  /** Branch scope for Branch Admin; null = all branches */
   scopeBranchId: string | null;
   currentMemberId: string;
   homePath: string;
 }
 
 const RoleContext = createContext<RoleValue | null>(null);
-const KEY = "dhamma-lann-connect:role";
 
 export function homeFor(role: Role) {
-  if (role === "Public Visitor") return "/";
+  if (role === "Public Visitor") return "/login";
   if (role === "Member") return "/dashboard/me";
   return "/dashboard";
 }
 
 export function RoleProvider({ children }: { children: ReactNode }) {
-  const [role, setRoleState] = useState<Role>("Super Admin");
-  useEffect(() => {
-    const saved = localStorage.getItem(KEY) as Role | null;
-    if (saved && ROLES.includes(saved)) setRoleState(saved);
+  const [role, setRoleState] = useState<Role>("Member");
+  const [scopeBranchId, setScopeBranchId] = useState<string | null>(null);
+  const [currentMemberId, setCurrentMemberId] = useState<string>("");
+  const [roleReady, setRoleReady] = useState(false);
+
+  const loadRole = useCallback(async () => {
+    const supabase = createClient();
+    const { data: userRes } = await supabase.auth.getUser();
+    const user = userRes.user;
+    if (!user) {
+      // Auth temporarily bypassed — default to Super Admin preview
+      setRoleState("Super Admin");
+      setScopeBranchId(null);
+      setCurrentMemberId("");
+      setRoleReady(true);
+      return;
+    }
+
+    const [{ data: roleRow }, { data: memberRow }] = await Promise.all([
+      supabase.from("user_roles").select("role, branch_id").eq("user_id", user.id).maybeSingle(),
+      supabase.from("members").select("id").eq("user_id", user.id).maybeSingle(),
+    ]);
+
+    const resolved = (roleRow?.role as Role | undefined) ?? "Member";
+    setRoleState(ROLES.includes(resolved) ? resolved : "Member");
+    setScopeBranchId(resolved === "Branch Admin" ? roleRow?.branch_id ?? null : null);
+    setCurrentMemberId(memberRow?.id ?? "");
+    setRoleReady(true);
   }, []);
-  const setRole = (r: Role) => {
+
+  useEffect(() => {
+    void loadRole();
+    const supabase = createClient();
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      void loadRole();
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [loadRole]);
+
+  const setRole = useCallback((r: Role) => {
     setRoleState(r);
-    localStorage.setItem(KEY, r);
-  };
+  }, []);
+
   const value: RoleValue = {
     role,
+    roleReady,
     setRole,
     can: (c) => CAPS[role].includes(c),
     canAccess: (s) => ACCESS[role].includes(s),
-    scopeBranchId: role === "Branch Admin" ? DEMO_BRANCH_ID : null,
-    currentMemberId: role === "Branch Admin" ? "m-002" : role === "Event Coordinator" ? "m-004" : role === "Member" ? DEMO_MEMBER_ID : "m-001",
+    scopeBranchId,
+    currentMemberId,
     homePath: homeFor(role),
   };
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;

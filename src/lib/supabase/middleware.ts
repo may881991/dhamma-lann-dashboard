@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
+const PUBLIC_PATHS = ["/login", "/signup", "/register", "/reset-password", "/auth"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -34,25 +34,26 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Validate the JWT signature on every request using getClaims() (never getSession()).
-  const { data } = await supabase.auth.getClaims();
-  const user = data?.claims;
-  const { pathname } = request.nextUrl;
-
-  if (!user && !isPublicPath(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    if (pathname !== "/" && pathname !== "/dashboard") {
-      url.searchParams.set("next", pathname);
-    }
-    return NextResponse.redirect(url);
-  }
-
-  if (user && (pathname === "/login" || pathname === "/signup")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
-  }
+  // Auth gate temporarily bypassed for Super Admin preview.
+  // To re-enable protected routes, uncomment the block below:
+  //
+  // const { data } = await supabase.auth.getClaims();
+  // const user = data?.claims;
+  // const { pathname } = request.nextUrl;
+  // if (!user && !isPublicPath(pathname)) {
+  //   const url = request.nextUrl.clone();
+  //   url.pathname = "/login";
+  //   if (pathname !== "/" && pathname !== "/dashboard") {
+  //     url.searchParams.set("next", pathname);
+  //   }
+  //   return NextResponse.redirect(url);
+  // }
+  // if (user && (pathname === "/login" || pathname === "/signup")) {
+  //   const url = request.nextUrl.clone();
+  //   url.pathname = "/dashboard";
+  //   return NextResponse.redirect(url);
+  // }
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }

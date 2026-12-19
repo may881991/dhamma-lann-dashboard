@@ -129,17 +129,17 @@ export function PageSkeleton() {
   );
 }
 
-/** Waits for store hydration and enforces demo route access. */
+/** Waits for store and role hydration and enforces route access. */
 export function SectionGuard({ section, children }: { section: Section; children: ReactNode }) {
   const { ready } = useStore();
-  const { canAccess, role, homePath } = useRole();
-  if (!ready) return <PageSkeleton />;
+  const { canAccess, role, roleReady, homePath } = useRole();
+  if (!ready || !roleReady) return <PageSkeleton />;
   if (!canAccess(section)) {
     return (
       <EmptyState
         icon={Lock}
         title="Not available for this role"
-        description={`The "${role}" role cannot open this section in the demo. Switch roles from the header to preview it.`}
+        description={`Your current account role ("${role}") does not have access to this section.`}
         action={<Button asChild><Link href={homePath}>Go to my home</Link></Button>}
       />
     );

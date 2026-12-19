@@ -111,8 +111,8 @@ export function ClassFormDialog({ dhammaClass, trigger }: { dhammaClass?: Dhamma
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{dhammaClass ? "Edit Dhamma class" : "Create demo Dhamma class"}</DialogTitle>
-          <DialogDescription>Weekly sessions and sample learning materials are generated automatically.</DialogDescription>
+          <DialogTitle>{dhammaClass ? "Edit Dhamma class" : "Create Dhamma class"}</DialogTitle>
+          <DialogDescription>Weekly sessions are generated automatically and saved to Supabase.</DialogDescription>
         </DialogHeader>
         <form id="class-form" onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
           <Field label="Class name" htmlFor="cl-name" error={errors.name?.message} className="sm:col-span-2">

@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { createClient } from "@/lib/supabase/server";
 
@@ -6,14 +5,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
 
-  if (!data?.claims) {
-    redirect("/login");
-  }
+  const claims = data?.claims as Record<string, unknown> | undefined;
+  const authUser = claims
+    ? {
+        email: typeof claims.email === "string" ? claims.email : undefined,
+        fullName:
+          typeof (claims.user_metadata as Record<string, unknown> | undefined)?.full_name === "string"
+            ? ((claims.user_metadata as Record<string, unknown>).full_name as string)
+            : undefined,
+      }
+    : undefined;
 
-  const claims = data.claims as Record<string, unknown>;
-  const email = typeof claims.email === "string" ? claims.email : undefined;
-  const meta = claims.user_metadata as Record<string, unknown> | undefined;
-  const fullName = typeof meta?.full_name === "string" ? meta.full_name : undefined;
-
-  return <DashboardShell authUser={{ email, fullName }}>{children}</DashboardShell>;
+  return <DashboardShell authUser={authUser}>{children}</DashboardShell>;
 }

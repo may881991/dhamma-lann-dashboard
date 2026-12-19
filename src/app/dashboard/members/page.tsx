@@ -1,8 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
-import { Hourglass, Plus, Users } from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Hourglass, Plus, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,11 +12,13 @@ import { EmptyState, MemberAvatar, PageHeader, SectionGuard } from "@/components
 import { FilterSelect, SearchInput, Toolbar } from "@/components/shared/filters";
 import { useLookups, useScoped } from "@/hooks/use-data";
 import { useRole } from "@/lib/roles";
+import { useStore } from "@/lib/store";
 import { formatDate } from "@/lib/utils";
 
 function MembersContent() {
   const params = useSearchParams();
   const scoped = useScoped();
+  const { refresh } = useStore();
   const { can, scopeBranchId } = useRole();
   const { branchName } = useLookups();
   const [q, setQ] = useState("");
@@ -24,6 +26,11 @@ function MembersContent() {
   const [country, setCountry] = useState("all");
   const [status, setStatus] = useState(params.get("status") ?? "all");
   const [tab, setTab] = useState(params.get("status") === "Pending" ? "pending" : "all");
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -41,7 +48,19 @@ function MembersContent() {
       <PageHeader
         title="Members"
         description={scopeBranchId ? `Members of ${branchName(scopeBranchId)}.` : "Centralized member management across all branches."}
-        actions={(can("member:manage") || can("member:approve")) && <MemberFormDialog trigger={<Button id="add-member"><Plus className="mr-1.5 h-4 w-4" /> Add member</Button>} />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }}
+            >
+              <RefreshCw className={`mr-1.5 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+            </Button>
+            {(can("member:manage") || can("member:approve")) && <MemberFormDialog trigger={<Button id="add-member"><Plus className="mr-1.5 h-4 w-4" /> Add member</Button>} />}
+          </>
+        }
       />
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {counts.map(({ s, n }) => (

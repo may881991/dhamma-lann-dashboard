@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { ArrowRight, BookOpen, Building2, CalendarDays, Hourglass, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -132,5 +134,14 @@ function DashboardContent() {
 }
 
 export default function DashboardPage() {
+  const { role, roleReady } = useRole();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (roleReady && role === "Member") {
+      router.replace("/dashboard/me");
+    }
+  }, [role, roleReady, router]);
+
   return <SectionGuard section="dashboard"><DashboardContent /></SectionGuard>;
 }

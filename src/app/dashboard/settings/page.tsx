@@ -1,27 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useRouter } from "next/navigation";
-import { Database, Download, Landmark, RotateCcw, Save, ShieldCheck } from "lucide-react";
+import { Database, Download, Landmark, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { DemoNotice, PageHeader, SectionGuard } from "@/components/shared";
-import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { PageHeader, SectionGuard } from "@/components/shared";
 import { Field } from "@/components/shared/filters";
-import { ROLES, ROLE_DESCRIPTIONS, homeFor, useRole } from "@/lib/roles";
+import { UserRoleManager } from "@/components/settings/user-role-manager";
+import { ROLE_DESCRIPTIONS, useRole } from "@/lib/roles";
 import { useStore } from "@/lib/store";
-import type { Organization, Role } from "@/types";
+import type { Organization } from "@/types";
 
 type OrgForm = Omit<Organization, "id" | "founded"> & { founded: string };
 
 function SettingsContent() {
-  const { data, updateOrganization, reset: resetDemoData } = useStore();
-  const { role, setRole, can } = useRole();
-  const router = useRouter();
+  const { data, updateOrganization, refresh } = useStore();
+  const { role, can } = useRole();
+  const [refreshing, setRefreshing] = useState(false);
   const canEdit = can("settings:manage");
 
   const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<OrgForm>();
@@ -48,7 +47,14 @@ function SettingsContent() {
       email: v.email,
       description: v.description,
     });
-    toast.success("Organization settings saved", { description: "Stored locally in your browser." });
+    toast.success("Organization settings saved", { description: "Updated in Supabase." });
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+    toast.success("Synced with Supabase");
   };
 
   const handleExport = () => {
@@ -56,21 +62,10 @@ function SettingsContent() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "dhamma-lann-demo-data.json";
+    a.download = "dhamma-lann-data.json";
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Demo data exported", { description: "Downloaded dhamma-lann-demo-data.json" });
-  };
-
-  const handleReset = () => {
-    resetDemoData();
-    toast.success("Demo data reset", { description: "All branches, members, events, classes and announcements restored to defaults." });
-  };
-
-  const switchRole = (next: Role) => {
-    setRole(next);
-    toast.success(`Now previewing as ${next}`, { description: "Frontend-only demo role switch." });
-    router.push(homeFor(next));
+    toast.success("Data exported", { description: "Downloaded dhamma-lann-data.json" });
   };
 
   const counts = [
@@ -88,7 +83,7 @@ function SettingsContent() {
     <>
       <PageHeader
         title="Settings"
-        description="Manage central organization details, preview demo roles, and reset or export local demo data."
+        description="Manage central organization details and review your Supabase database status."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -97,7 +92,7 @@ function SettingsContent() {
             <CardTitle className="flex items-center gap-2 text-base">
               <Landmark className="h-4 w-4 text-primary" /> Central Organization Profile
             </CardTitle>
-            <CardDescription>Displayed across the dashboard, organization tree, and public website.</CardDescription>
+            <CardDescription>Displayed across the dashboard and organization hierarchy.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSaveOrg)} className="grid gap-4 sm:grid-cols-2">
@@ -146,83 +141,52 @@ function SettingsContent() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Database className="h-4 w-4 text-primary" /> Demo Data Storage
-            </CardTitle>
-            <CardDescription>Changes persist in browser localStorage only. No backend is connected.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              {counts.map((c) => (
-                <div key={c.label} className="rounded-lg border bg-background/60 px-3 py-2">
-                  <p className="text-[11px] text-muted-foreground">{c.label}</p>
-                  <p className="font-serif text-lg font-semibold">{c.value}</p>
-                </div>
-              ))}
-            </div>
-            <DemoNotice>
-              All records are fictional demo data. Resetting clears your local changes and restores the original seed dataset.
-            </DemoNotice>
-            <div className="flex flex-col gap-2">
-              <Button id="export-demo-data" variant="outline" onClick={handleExport}>
-                <Download className="mr-1.5 h-4 w-4" /> Export demo data (JSON)
-              </Button>
-              <ConfirmDialog
-                trigger={
-                  <Button id="reset-demo-data" variant="destructive">
-                    <RotateCcw className="mr-1.5 h-4 w-4" /> Reset all demo data
-                  </Button>
-                }
-                title="Reset all demo data?"
-                description="Any branches, members, events, classes, announcements, or organization edits you made will be cleared and restored to the default seed data."
-                confirmLabel="Reset demo data"
-                destructive
-                onConfirm={handleReset}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="h-4 w-4 text-primary" /> Demo Role Preview
-            </CardTitle>
-            <CardDescription>
-              Switch perspectives to preview navigation and permissions. This is frontend-only simulation, not real authentication or security enforcement.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ROLES.map((r) => {
-              const active = role === r;
-              return (
-                <div
-                  key={r}
-                  className={`flex flex-col justify-between rounded-xl border p-4 transition ${active ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-background/60"}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-medium">{r}</p>
-                      {active && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">Current</span>}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</p>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Database className="h-4 w-4 text-primary" /> Supabase Database
+              </CardTitle>
+              <CardDescription>Live record counts from your connected Postgres database.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                {counts.map((c) => (
+                  <div key={c.label} className="rounded-lg border bg-background/60 px-3 py-2">
+                    <p className="text-[11px] text-muted-foreground">{c.label}</p>
+                    <p className="font-serif text-lg font-semibold">{c.value}</p>
                   </div>
-                  <Button
-                    variant={active ? "secondary" : "outline"}
-                    size="sm"
-                    className="mt-4 w-full"
-                    disabled={active}
-                    onClick={() => switchRole(r)}
-                  >
-                    {active ? "Active role" : `Preview as ${r}`}
-                  </Button>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button id="sync-supabase" variant="outline" onClick={handleRefresh} disabled={refreshing}>
+                  <RefreshCw className={`mr-1.5 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Sync from Supabase
+                </Button>
+                <Button id="export-data" variant="outline" onClick={handleExport}>
+                  <Download className="mr-1.5 h-4 w-4" /> Export data (JSON)
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldCheck className="h-4 w-4 text-primary" /> Account Access
+              </CardTitle>
+              <CardDescription>Your role is enforced by Supabase Row Level Security.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                <p className="text-xs text-muted-foreground">Assigned role</p>
+                <p className="mt-0.5 font-serif text-lg font-semibold text-primary">{role}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {role === "Super Admin" && <UserRoleManager />}
       </div>
     </>
   );

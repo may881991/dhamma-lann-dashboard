@@ -17,7 +17,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Logo, MemberAvatar } from "@/components/shared";
-import { RoleSwitcher } from "@/components/layout/role-switcher";
 import { useRole, type Section } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { useLookups, useScoped } from "@/hooks/use-data";
@@ -185,10 +184,17 @@ function Notifications() {
 
 function ProfileMenu({ authUser }: { authUser?: AuthUserInfo }) {
   const { role, currentMemberId } = useRole();
-  const { memberById } = useLookups();
   const router = useRouter();
-  const me = memberById.get(currentMemberId);
-  const displayName = authUser?.fullName || authUser?.email || me?.name || "User";
+
+  if (!authUser) {
+    return (
+      <Button asChild size="sm" variant="default">
+        <Link href="/login">Sign in</Link>
+      </Button>
+    );
+  }
+
+  const displayName = authUser.fullName || authUser.email || "User";
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -256,14 +262,10 @@ export function DashboardShell({ children, authUser }: { children: ReactNode; au
           <span className="hidden font-serif text-sm text-muted-foreground xl:block">Dhamma Lann · ဓမ္မလမ်း</span>
           <div className="hidden flex-1 justify-center md:flex"><GlobalSearch /></div>
           <div className="ml-auto flex items-center gap-1.5">
-            <RoleSwitcher />
             <Notifications />
             <ProfileMenu authUser={authUser} />
           </div>
         </header>
-        <div className="border-b border-dashed border-amber-200 bg-gold-soft/50 px-4 py-1.5 text-center text-[11px] text-amber-900 md:px-6">
-          Prototype · All data is fictional demo data stored in your browser. Role permissions are simulated on the frontend only.
-        </div>
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-6 md:py-8">{children}</main>
       </div>
     </div>
