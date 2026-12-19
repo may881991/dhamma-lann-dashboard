@@ -1,16 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowRight, BookOpen, Building2, CalendarDays, Hourglass, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, MemberAvatar, PageHeader, SectionGuard, StatCard, StatusBadge } from "@/components/shared";
 import { useLookups, useScoped, isUpcoming } from "@/hooks/use-data";
 import { useRole } from "@/lib/roles";
 import { formatDate, formatTime } from "@/lib/utils";
+
+const EventCalendar = dynamic(() => import("@/components/events/event-calendar"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[520px]" />,
+});
 
 function DashboardContent() {
   const scoped = useScoped();
@@ -20,9 +27,9 @@ function DashboardContent() {
 
   const upcomingEvents = scoped.events.filter((e) => e.status === "Upcoming" && isUpcoming(e.start)).sort((a, b) => a.start.localeCompare(b.start));
   const upcomingClasses = scoped.classes.filter((c) => c.status === "Enrolling");
+  const recentClasses = [...scoped.classes].sort((a, b) => b.startDate.localeCompare(a.startDate)).slice(0, 5);
   const pending = scoped.members.filter((m) => m.status === "Pending");
   const recentRegs = [...scoped.members].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt)).slice(0, 6);
-  const recentAnn = scoped.announcements.filter((a) => a.status === "Published").sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 4);
 
   return (
     <>
@@ -90,20 +97,38 @@ function DashboardContent() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base">Recent announcements</CardTitle>
-            <Link href="/dashboard/announcements" className="text-xs text-primary hover:underline">View all</Link>
+            <CardTitle className="text-base">Dhamma classes</CardTitle>
+            <Link href="/dashboard/classes" className="text-xs text-primary hover:underline">View all</Link>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {recentAnn.map((a) => (
-              <div key={a.id} className="rounded-lg border-l-2 border-gold bg-background/60 py-2 pl-3 pr-2">
-                <p className="text-sm font-medium">{a.title}</p>
-                <p className="line-clamp-2 text-xs text-muted-foreground">{a.body}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(a.publishedAt)} · {a.scope === "Organization" ? "Everyone" : a.scope}</p>
-              </div>
+          <CardContent className="space-y-2">
+            {recentClasses.map((c) => (
+              <Link key={c.id} href={`/dashboard/classes/${c.id}`} className="flex items-center gap-3 rounded-lg border bg-background/60 p-3 transition hover:border-primary/40">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gold-soft text-amber-800">
+                  <BookOpen className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{c.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{c.instructor} · {formatDate(c.startDate)} · {c.sessions.length} sessions</p>
+                </div>
+                <StatusBadge status={c.status} />
+              </Link>
             ))}
+            {!recentClasses.length && <EmptyState title="No Dhamma classes yet" />}
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-6">
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-base">Event calendar</CardTitle>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/dashboard/events">Manage events <ArrowRight className="ml-1 h-4 w-4" /></Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-3 md:p-5">
+          <EventCalendar events={scoped.events} />
+        </CardContent>
+      </Card>
 
       <Card className="mt-6">
         <CardHeader className="flex flex-row items-center justify-between pb-2">

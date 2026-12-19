@@ -12,26 +12,112 @@ import { NativeSelect } from "@/components/shared/native-select";
 import { MemberAvatar } from "@/components/shared";
 import { useRole } from "@/lib/roles";
 import { useStore } from "@/lib/store";
+import { createClient } from "@/lib/supabase/client";
 import { TODAY, uid } from "@/lib/utils";
-import type { Member } from "@/types";
+import type { AdminTitle, Member, Role } from "@/types";
 
-type MemberForm = Pick<Member, "name" | "gender" | "phone" | "email" | "branchId" | "city" | "status" | "registeredAt">;
+type AssignableRole = Exclude<Role, "Public Visitor">;
+const ASSIGNABLE_ROLES: AssignableRole[] = [
+  "Member",
+  "Event Coordinator",
+  "Branch Admin",
+  "Organization Admin",
+  "Super Admin",
+];
+
+type MemberForm = Pick<Member, "name" | "gender" | "phone" | "email" | "branchId" | "city" | "status" | "registeredAt"> & {
+  accountRole: AssignableRole;
+};
 
 export function MemberFormDialog({ member, trigger, onSaved }: { member?: Member; trigger: ReactNode; onSaved?: (m: Member) => void }) {
-  const { data, upsert } = useStore();
-  const { scopeBranchId } = useRole();
+  const { data, upsert, remove } = useStore();
+  const { role: viewerRole, scopeBranchId } = useRole();
   const [open, setOpen] = useState(false);
+  const [linkedUserId, setLinkedUserId] = useState<string | null>(null);
+  const [initialAccountRole, setInitialAccountRole] = useState<AssignableRole>("Member");
   const branches = scopeBranchId ? data.branches.filter((b) => b.id === scopeBranchId) : data.branches;
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<MemberForm>();
+  const isSuperAdmin = viewerRole === "Super Admin";
+  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<MemberForm>();
 
   useEffect(() => {
-    if (open) reset(member ?? { name: "", gender: "F", phone: "", email: "", branchId: branches[0]?.id, city: "", status: "Pending", registeredAt: TODAY });
-  }, [open, member, reset]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!open) return;
+    reset(
+      member
+        ? { ...member, accountRole: "Member" }
+        : { name: "", gender: "F", phone: "", email: "", branchId: branches[0]?.id ?? "", city: "", status: "Pending", registeredAt: TODAY, accountRole: "Member" },
+    );
 
-  const onSubmit = (v: MemberForm) => {
-    const branch = data.branches.find((b) => b.id === v.branchId)!;
-    const item: Member = { ...(member ?? { id: uid("m") }), ...v, countryId: branch.countryId, city: v.city || branch.city };
+    if (!isSuperAdmin || !member) {
+      setLinkedUserId(null);
+      return;
+    }
+
+    const supabase = createClient();
+    const query = member.userId
+      ? supabase.from("user_roles").select("user_id, role").eq("user_id", member.userId).maybeSingle()
+      : supabase.from("user_roles").select("user_id, role").eq("email", member.email).maybeSingle();
+
+    void query.then(({ data: roleRow }) => {
+      if (roleRow) {
+        const r = roleRow.role as AssignableRole;
+        setLinkedUserId(roleRow.user_id);
+        setInitialAccountRole(r);
+        setValue("accountRole", r);
+      } else {
+        setLinkedUserId(null);
+        setInitialAccountRole("Member");
+      }
+    });
+  }, [open, member, reset, isSuperAdmin, setValue]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onSubmit = async (v: MemberForm) => {
+    const branch = data.branches.find((b) => b.id === v.branchId);
+    const { accountRole, ...memberFields } = v;
+    const item: Member = {
+      ...(member ?? { id: uid("m") }),
+      ...memberFields,
+      branchId: branch?.id ?? "",
+      countryId: branch?.countryId ?? member?.countryId ?? "mm",
+      city: v.city || branch?.city || "",
+    };
     upsert("members", item);
+
+    if (isSuperAdmin && member && linkedUserId && accountRole !== initialAccountRole) {
+      const supabase = createClient();
+      const nextBranchId = accountRole === "Branch Admin" ? item.branchId || null : null;
+      const { error } = await supabase
+        .from("user_roles")
+        .update({ role: accountRole, branch_id: nextBranchId })
+        .eq("user_id", linkedUserId);
+
+      if (error) {
+        toast.error("Member saved, but role update failed", { description: error.message });
+      } else {
+        // Keep public.admins in sync with the member's role
+        const existingAdmin = data.admins.find((a) => a.memberId === item.id);
+        if (accountRole === "Member") {
+          if (existingAdmin) remove("admins", existingAdmin.id);
+        } else {
+          const title: AdminTitle =
+            accountRole === "Super Admin" || accountRole === "Organization Admin"
+              ? "Central Admin"
+              : accountRole === "Branch Admin"
+                ? "Branch Admin"
+                : "Event Coordinator";
+          upsert("admins", {
+            id: existingAdmin?.id ?? uid("ad"),
+            memberId: item.id,
+            branchId: title === "Central Admin" ? null : item.branchId || null,
+            title,
+          });
+        }
+        toast.success("Member & role updated", { description: `${item.name} · ${accountRole}` });
+        setOpen(false);
+        onSaved?.(item);
+        return;
+      }
+    }
+
     toast.success(member ? "Member updated" : "Member added", { description: item.name });
     setOpen(false);
     onSaved?.(item);
@@ -42,8 +128,10 @@ export function MemberFormDialog({ member, trigger, onSaved }: { member?: Member
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{member ? "Edit member" : "Add demo member"}</DialogTitle>
-          <DialogDescription>Use fictional details only. Profile photos are represented by initials in this prototype.</DialogDescription>
+          <DialogTitle>{member ? "Edit member" : "Add member"}</DialogTitle>
+          <DialogDescription>
+            {member ? "Update member profile details and access role." : "Add a new member to your organization."}
+          </DialogDescription>
         </DialogHeader>
         <form id="member-form" onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" htmlFor="m-name" error={errors.name?.message} className="sm:col-span-2">
@@ -57,6 +145,7 @@ export function MemberFormDialog({ member, trigger, onSaved }: { member?: Member
           </Field>
           <Field label="Branch" htmlFor="m-branch">
             <NativeSelect id="m-branch" {...register("branchId")}>
+              <option value="">Unassigned / Central</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </NativeSelect>
           </Field>
@@ -68,6 +157,16 @@ export function MemberFormDialog({ member, trigger, onSaved }: { member?: Member
             <NativeSelect id="m-status" {...register("status")}><option>Pending</option><option>Approved</option><option>Active</option><option>Inactive</option></NativeSelect>
           </Field>
           <Field label="Registration date" htmlFor="m-date"><Input id="m-date" type="date" {...register("registeredAt")} /></Field>
+          {isSuperAdmin && member && (
+            <Field label="Account role" htmlFor="m-role">
+              <NativeSelect id="m-role" disabled={!linkedUserId} {...register("accountRole")}>
+                {ASSIGNABLE_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </NativeSelect>
+              {!linkedUserId && (
+                <p className="text-[11px] text-muted-foreground">No registered auth account linked yet.</p>
+              )}
+            </Field>
+          )}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

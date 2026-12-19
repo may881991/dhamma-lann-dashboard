@@ -36,7 +36,7 @@ const NAV: { section: Section; href: string; label: string; icon: typeof LayoutD
   { section: "members", href: "/dashboard/members", label: "Members", icon: Users },
   { section: "events", href: "/dashboard/events", label: "Events", icon: CalendarDays },
   { section: "classes", href: "/dashboard/classes", label: "Dhamma Classes", icon: BookOpen },
-  { section: "announcements", href: "/dashboard/announcements", label: "Announcements", icon: Megaphone },
+  // Temporarily hidden: { section: "announcements", href: "/dashboard/announcements", label: "Announcements", icon: Megaphone },
   { section: "reports", href: "/dashboard/reports", label: "Reports", icon: BarChart3 },
   { section: "settings", href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];

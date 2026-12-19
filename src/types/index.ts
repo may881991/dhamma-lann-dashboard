@@ -56,6 +56,7 @@ export interface Admin {
 
 export interface Member {
   id: string;
+  userId?: string;
   name: string;
   gender: "M" | "F";
   phone: string;

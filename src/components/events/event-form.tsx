@@ -15,15 +15,10 @@ import { DemoNotice } from "@/components/shared";
 import { useRole } from "@/lib/roles";
 import { useStore } from "@/lib/store";
 import { uid } from "@/lib/utils";
+import { CATEGORIES, CATEGORY_COLORS } from "@/lib/event-constants";
 import type { DhammaEvent, EventCategory } from "@/types";
 
-export const CATEGORIES: EventCategory[] = ["မနက်ခင်းတရား", "ဆရာကြီးတရားပွဲ", "ဓမ္မသင်တန်းများ", "Community Events"];
-export const CATEGORY_COLORS: Record<EventCategory, string> = {
-  "မနက်ခင်းတရား": "#2F5D46",
-  "ဆရာကြီးတရားပွဲ": "#A9874A",
-  "ဓမ္မသင်တန်းများ": "#4E7F68",
-  "Community Events": "#8C6B9E",
-};
+export { CATEGORIES, CATEGORY_COLORS };
 
 interface EventForm {
   title: string; description: string; category: EventCategory; date: string; startTime: string; endTime: string;

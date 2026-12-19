@@ -272,6 +272,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
     const members: Member[] = (memberRes.data ?? []).map((m) => ({
       id: m.id,
+      userId: m.user_id ?? undefined,
       name: m.name,
       gender: m.gender,
       phone: m.phone,
@@ -284,13 +285,15 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       bio: m.bio ?? undefined,
     }));
 
+    const stripTz = (iso: string) => iso.replace(/([+-]\d{2}:?\d{2}|Z)$/, "").replace(" ", "T");
+
     const events: DhammaEvent[] = (eventRes.data ?? []).map((e) => ({
       id: e.id,
       title: e.title,
       description: e.description,
       category: e.category,
-      start: e.start_at,
-      end: e.end_at,
+      start: stripTz(e.start_at),
+      end: stripTz(e.end_at),
       timezone: e.timezone,
       branchId: e.branch_id,
       venue: e.venue,
