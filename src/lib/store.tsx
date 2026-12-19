@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type {
   Admin, Announcement, Branch, CountryGroup, DhammaClass, DhammaEvent, EventRegistration, Member, Organization,
 } from "@/types";
@@ -202,6 +202,11 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
 
   const loadFromSupabase = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setAuthenticated(false);
+      setReady(true);
+      return;
+    }
     const supabase = createClient();
     const { data: userRes } = await supabase.auth.getUser();
     if (!userRes.user) {
@@ -372,6 +377,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadFromSupabase();
+    if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     const { data: sub } = supabase.auth.onAuthStateChange(() => {
       void loadFromSupabase();

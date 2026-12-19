@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { Role } from "@/types";
 
 export const ROLES: Role[] = ["Super Admin", "Organization Admin", "Branch Admin", "Event Coordinator", "Member", "Public Visitor"];
@@ -65,6 +65,13 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const [roleReady, setRoleReady] = useState(false);
 
   const loadRole = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setRoleState("Super Admin");
+      setScopeBranchId(null);
+      setCurrentMemberId("");
+      setRoleReady(true);
+      return;
+    }
     const supabase = createClient();
     const { data: userRes } = await supabase.auth.getUser();
     const user = userRes.user;
@@ -91,6 +98,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadRole();
+    if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     const { data: sub } = supabase.auth.onAuthStateChange(() => {
       void loadRole();
